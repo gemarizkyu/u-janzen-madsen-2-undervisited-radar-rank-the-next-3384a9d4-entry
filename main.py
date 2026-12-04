@@ -403,10 +403,15 @@ def rank_snapshot(snapshot):
 
 
 def find_input(argv):
-    """Locate the snapshot file: argv, then /input/<id>.in, then stdin."""
+    """Locate the snapshot file: argv, then the input mount, then stdin.
+
+    The harness mounts the case at /input (and names it in
+    $MAKEFUN_INPUT_DIR, which is the mount's own path on every driver);
+    the mount holds exactly one <id>.in file per run.
+    """
     if len(argv) > 1:
         return argv[1], None
-    in_dir = "/input"
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
     try:
         names = sorted(n for n in os.listdir(in_dir) if n.endswith(".in"))
     except OSError:

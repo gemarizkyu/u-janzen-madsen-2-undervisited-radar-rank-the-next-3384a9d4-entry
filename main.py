@@ -1,31 +1,32 @@
 #!/usr/bin/env python3
-"""Undervisited Radar: rank the next Roblox breakout.
+"""Undervisited Radar — rank the next Roblox breakout.
 
-Reads one JSON snapshot of Roblox game records and writes a ranked shortlist
-of game ids (at most 10, each under 25,000 total visits) most likely to pass
-100,000 visits within the following 30 days.
+Reads a single JSON snapshot of Roblox games and writes a ranked shortlist
+of game ids (at most 10, each under 25,000 total visits) judged most likely
+to cross 100,000 visits within the next 30 days.
 
-Run by the make.fun program/v1 harness: the snapshot is mounted at
-/input/<id>.in and the answer goes to /output/<id>.out (or
-$MAKEFUN_OUTPUT_DIR/<id>.out). Standard input is closed and standard output
-is not read, so this program finds its input file under /input and writes
-its output file under /output. For local testing it also accepts
+How the harness runs it: `python3 main.py` with the snapshot mounted at
+/input/<id>.in and the answer written to /output/<id>.out (or
+$MAKEFUN_OUTPUT_DIR/<id>.out). Standard input is closed and standard
+output is ignored, so the program locates its input under /input and its
+output under /output. For local testing it also accepts
 `main.py <input> [output]`.
 
-Method
-------
-A ridge regression fitted on the 12 public practice snapshots predicts each
-eligible game's log future 30-day visits from its 14-day history, its
-favorites share and its session length. The predicted future is compared with
-the visits still needed to reach 100,000 (a z-score under the regression's
-residual spread), which ranks the games. Two platform-level signals decide
-how many games to list: the drift of total daily visits across the whole
-snapshot tells a week where nothing breaks out (output an empty list) from
-quiet, normal and viral weeks, which get shortlists of 3, 6 and 10 games.
-The model was fitted offline on the practice snapshots only; no network,
-no randomness, no wall clock: the same input always yields the same bytes.
+Approach
+--------
+A ridge regression fitted offline on the 12 public practice snapshots
+predicts each eligible game's log future 30-day visits from its 14-day
+history, its favorites share and its session length. The prediction is
+compared with the visits still needed to reach 100,000 — a z-score under
+the regression's residual spread — which gives the ranking. Two
+platform-level signals then decide how many games to list: the drift of
+total daily visits across the whole snapshot separates a week where
+nothing breaks out (answer: the empty list) from quiet, normal and viral
+weeks, which get shortlists of 3, 6 and 10 games.
 
-Pure standard library, deterministic, well inside the 2-second cap.
+Pure standard library, deterministic, no network, no randomness, no wall
+clock: the same input always produces the same bytes, well inside the
+2-second cap.
 """
 
 import json
@@ -36,7 +37,7 @@ import sys
 # ---------------------------------------------------------------------------
 # Fitted model: ridge regression of log(future 30-day visits) on the features
 # below, fitted on the 12 public practice snapshots (2,325 eligible games).
-# Standardised with MU / SD; RESID_STD is the residual standard deviation.
+# Features are standardised with MU / SD; RESID_STD is the residual spread.
 # ---------------------------------------------------------------------------
 INTERCEPT = 8.0082
 RESID_STD = 0.6849
@@ -214,7 +215,7 @@ def _logslope(days):
 
 
 def _incfrac(days):
-    """Fraction of day-over-day increases (sustained growth vs one spike)."""
+    """Fraction of day-over-day increases (steady growth vs one spike)."""
     if len(days) < 2:
         return 0.0
     up = sum(1 for i in range(1, len(days)) if days[i] > days[i - 1])
@@ -462,4 +463,3 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
-
